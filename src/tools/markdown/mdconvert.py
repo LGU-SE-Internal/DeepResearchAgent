@@ -180,11 +180,22 @@ class MarkitdownConverter():
         """
         Convert all files in a directory to markdown.
         Returns a combined markdown document with all files.
+        Skips unsupported file types without logging warnings.
         """
         from markitdown import DocumentConverterResult
 
         combined_content = f"# Directory Contents: {os.path.basename(directory)}\n\n"
         combined_content += f"**Path:** `{directory}`\n\n"
+
+        # Supported file extensions for conversion
+        supported_extensions = {
+            '.txt', '.md', '.html', '.htm', '.xml', '.json',
+            '.pdf', '.docx', '.doc', '.xlsx', '.xls', '.pptx', '.ppt',
+            '.csv', '.tsv', '.rtf', '.odt', '.odp', '.ods',
+            '.wav', '.mp3', '.m4a', '.flac', '.aac', '.ogg',
+            '.jpg', '.jpeg', '.png', '.gif', '.bmp', '.svg', '.webp',
+            '.zip', '.tar', '.gz', '.rar', '.7z'
+        }
 
         # Get all files in the directory
         try:
@@ -203,6 +214,12 @@ class MarkitdownConverter():
 
             # Convert each file
             for filepath in sorted(files):
+                # Check if file extension is supported
+                _, file_ext = os.path.splitext(filepath)
+                if file_ext.lower() not in supported_extensions:
+                    # Skip unsupported file types silently
+                    continue
+
                 try:
                     relative_path = os.path.relpath(filepath, directory)
                     combined_content += f"## File: {relative_path}\n\n"

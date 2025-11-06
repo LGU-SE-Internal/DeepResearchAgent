@@ -217,32 +217,38 @@ class WebSearcherTool(AsyncTool):
         failed_engines = []
 
         for engine_name in engine_order:
-            engine = self._search_engine[engine_name]
-            logger.info(f"🔎 Attempting search with {engine_name.capitalize()}...")
-            search_items = await self._perform_search_with_engine(
-                engine, query, num_results, search_params
-            )
+            try:
+                engine = self._search_engine[engine_name]
+                logger.info(f"🔎 Attempting search with {engine_name.capitalize()}...")
+                search_items = await self._perform_search_with_engine(
+                    engine, query, num_results, search_params
+                )
 
-            if not search_items:
+                if not search_items:
+                    failed_engines.append(engine_name)
+                    continue
+
+                if failed_engines:
+                    logger.info(
+                        f"Search successful with {engine_name.capitalize()} after trying: {', '.join(failed_engines)}"
+                    )
+
+                # Transform search items into structured results
+                return [
+                    SearchResult(
+                        position=i + 1,
+                        url=item.url,
+                        title=item.title
+                        or f"Result {i+1}",  # Ensure we always have a title
+                        description=item.description or "",
+                        source=engine_name,
+                    )
+                    for i, item in enumerate(search_items)
+                ]
+            except Exception as e:
+                logger.error(f"Search engine {engine_name} failed: {str(e)}")
+                failed_engines.append(engine_name)
                 continue
-
-            if failed_engines:
-                logger.info(
-                    f"Search successful with {engine_name.capitalize()} after trying: {', '.join(failed_engines)}"
-                )
-
-            # Transform search items into structured results
-            return [
-                SearchResult(
-                    position=i + 1,
-                    url=item.url,
-                    title=item.title
-                    or f"Result {i+1}",  # Ensure we always have a title
-                    description=item.description or "",
-                    source=engine_name,
-                )
-                for i, item in enumerate(search_items)
-            ]
 
         if failed_engines:
             logger.error(f"All search engines failed: {', '.join(failed_engines)}")
@@ -313,14 +319,22 @@ class WebSearcherTool(AsyncTool):
         search_params: Dict[str, Any],
     ) -> List[SearchItem]:
         """Execute search with the given engine and parameters."""
-
-        results = [result
-            for result in await engine.perform_search(
+        try:
+            search_results = await engine.perform_search(
                 query,
                 num_results=num_results,
                 lang=search_params.get("lang"),
                 country=search_params.get("country"),
                 filter_year=search_params.get("filter_year"),
             )
-        ]
-        return results
+
+            # Ensure results is a list
+            if not isinstance(search_results, list):
+                logger.warning(f"Search engine returned non-list result: {type(search_results)}")
+                return []
+
+            results = [result for result in search_results]
+            return results
+        except Exception as e:
+            logger.error(f"Error during search with engine: {str(e)}", exc_info=True)
+            raise

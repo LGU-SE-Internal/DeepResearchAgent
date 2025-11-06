@@ -117,12 +117,11 @@ BASE_PYTHON_TOOLS = {
 }
 
 # Non-exhaustive list of dangerous modules that should not be imported
+# Note: pathlib and os are now allowed for safe file operations
 DANGEROUS_MODULES = [
     "builtins",
     "io",
     "multiprocessing",
-    "os",
-    "pathlib",
     "pty",
     "shutil",
     "socket",

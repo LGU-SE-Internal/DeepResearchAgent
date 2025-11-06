@@ -9,7 +9,15 @@ from src.registry import TOOL
 @TOOL.register_module(name="python_interpreter_tool", force=True)
 class PythonInterpreterTool(AsyncTool):
     name = "python_interpreter_tool"
-    description = "This is a tool that evaluates python code. It can be used to perform calculations."
+    description = """This tool evaluates Python code in a safe sandbox environment.
+    It supports:
+    - Mathematical calculations and data processing
+    - Reading and writing files (CSV, JSON, Parquet, etc.)
+    - Data analysis with pandas and numpy
+    - File system operations with pathlib
+
+    Supported libraries: pandas, numpy, pathlib, json, csv, and standard Python libraries.
+    """
     parameters = {
         "type": "object",
         "properties": {
@@ -23,10 +31,20 @@ class PythonInterpreterTool(AsyncTool):
     output_type = "any"
 
     def __init__(self, *args, authorized_imports=None, **kwargs):
+        # Default authorized imports include file I/O and data processing libraries
+        default_imports = [
+            "pathlib",
+            "pandas",
+            "numpy",
+            "json",
+            "csv",
+            "os",  # 允许 os 模块用于安全的文件操作
+        ]
+
         if authorized_imports is None:
-            self.authorized_imports = list(set(BASE_BUILTIN_MODULES))
+            self.authorized_imports = list(set(BASE_BUILTIN_MODULES) | set(default_imports))
         else:
-            self.authorized_imports = list(set(BASE_BUILTIN_MODULES) | set(authorized_imports))
+            self.authorized_imports = list(set(BASE_BUILTIN_MODULES) | set(default_imports) | set(authorized_imports))
         self.parameters = {
             "type": "object",
             "properties": {

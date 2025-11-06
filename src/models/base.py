@@ -105,16 +105,40 @@ class ChatMessage:
 
     @classmethod
     def from_dict(cls, data: dict, raw: Any | None = None, token_usage: TokenUsage | None = None) -> "ChatMessage":
+        tool_calls = None
         if data.get("tool_calls"):
-            tool_calls = [
-                ChatMessageToolCall(
-                    function=ChatMessageToolCallFunction(**tc["function"]), id=tc["id"], type=tc["type"]
-                )
-                for tc in data["tool_calls"]
-            ]
-            data["tool_calls"] = tool_calls
+            tool_calls = []
+            for tc in data["tool_calls"]:
+                try:
+                    # Handle both dict and object formats
+                    if isinstance(tc, dict):
+                        if "function" in tc:
+                            tool_calls.append(
+                                ChatMessageToolCall(
+                                    function=ChatMessageToolCallFunction(**tc["function"]),
+                                    id=tc.get("id", ""),
+                                    type=tc.get("type", "function")
+                                )
+                            )
+                        else:
+                            # If no function key, skip this tool call
+                            logger.warning(f"Tool call missing 'function' key: {tc}")
+                    else:
+                        # Handle object format
+                        if hasattr(tc, 'function'):
+                            tool_calls.append(tc)
+                        else:
+                            logger.warning(f"Tool call object missing 'function' attribute: {tc}")
+                except Exception as e:
+                    logger.warning(f"Failed to parse tool call: {tc}, error: {e}")
+
+            if tool_calls:
+                data["tool_calls"] = tool_calls
+            else:
+                data["tool_calls"] = None
+
         return cls(
-            role=data["role"],
+            role=data.get("role", "assistant"),
             content=data.get("content"),
             tool_calls=data.get("tool_calls"),
             raw=raw,
@@ -339,6 +363,67 @@ def get_clean_message_list(
 
 
 def get_tool_call_from_text(text: str, tool_name_key: str, tool_arguments_key: str) -> ChatMessageToolCall:
+    """
+    Parse tool calls from text. Supports multiple formats:
+    1. Standard JSON format: {"name": "tool_name", "arguments": {...}}
+    2. Custom format: <tool_call_begin>function<tool_sep>tool_name\n```json\n{...}\n```<tool_call_end>
+    3. Text format: Called Tool: 'tool_name' with arguments: {...}
+    """
+    # Try to extract from custom <tool_call_begin>...<tool_call_end> format
+    if "<tool_call_begin>" in text and "<tool_call_end>" in text:
+        try:
+            # Extract content between tags
+            start_idx = text.find("<tool_call_begin>") + len("<tool_call_begin>")
+            end_idx = text.find("<tool_call_end>")
+            content = text[start_idx:end_idx].strip()
+
+            # Parse the format: function<tool_sep>tool_name\n```json\n{...}\n```
+            if "<tool_sep>" in content:
+                parts = content.split("<tool_sep>", 1)
+                tool_name = parts[1].strip()
+
+                # Extract JSON from code block if present
+                if "```json" in content:
+                    json_start = content.find("```json") + len("```json")
+                    json_end = content.find("```", json_start)
+                    json_str = content[json_start:json_end].strip()
+                    tool_call_dictionary = json5.loads(json_str)
+                else:
+                    # Try to parse the rest as JSON
+                    json_str = parts[1].split("\n", 1)[1] if "\n" in parts[1] else "{}"
+                    tool_call_dictionary = json5.loads(json_str)
+
+                tool_arguments = tool_call_dictionary
+                return ChatMessageToolCall(
+                    id=str(uuid.uuid4()),
+                    type="function",
+                    function=ChatMessageToolCallFunction(name=tool_name, arguments=tool_arguments),
+                )
+        except Exception as e:
+            logger.debug(f"Failed to parse custom tool call format: {e}")
+
+    # Try to extract from "Called Tool: 'tool_name' with arguments: {...}" format
+    if "Called Tool:" in text:
+        try:
+            # Extract tool name
+            tool_match = re.search(r"Called Tool:\s*['\"]([^'\"]+)['\"]", text)
+            if tool_match:
+                tool_name = tool_match.group(1)
+
+                # Extract arguments
+                args_match = re.search(r"with arguments:\s*(\{.*?\})", text, re.DOTALL)
+                if args_match:
+                    args_str = args_match.group(1)
+                    tool_arguments = json5.loads(args_str)
+                    return ChatMessageToolCall(
+                        id=str(uuid.uuid4()),
+                        type="function",
+                        function=ChatMessageToolCallFunction(name=tool_name, arguments=tool_arguments),
+                    )
+        except Exception as e:
+            logger.debug(f"Failed to parse 'Called Tool' format: {e}")
+
+    # Fall back to standard JSON blob parsing
     tool_call_dictionary, _ = parse_json_blob(text)
     try:
         tool_name = tool_call_dictionary[tool_name_key]

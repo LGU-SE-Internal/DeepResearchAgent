@@ -330,7 +330,19 @@ class DeepResearcherTool(AsyncTool):
 
             # Extract the query from the tool_call response
             if response and response.tool_calls and len(response.tool_calls) > 0:
-                arguments = json5.loads(response.tool_calls[0].function.arguments)
+                # Handle both string and dict arguments
+                try:
+                    arguments = response.tool_calls[0].function.arguments
+                    logger.info(f"Arguments type: {type(arguments)}, value: {arguments}")
+
+                    if isinstance(arguments, str):
+                        arguments = json5.loads(arguments)
+                    elif not isinstance(arguments, dict):
+                        arguments = {}
+                except Exception as parse_error:
+                    logger.error(f"Failed to parse arguments: {str(parse_error)}, type: {type(arguments)}")
+                    arguments = {}
+
                 optimized_query = arguments.get("optimized_query", "")
                 filter_year = arguments.get("filter_year", None)
             else:
@@ -349,6 +361,8 @@ class DeepResearcherTool(AsyncTool):
         except Exception as e:
             res = f"DeepResearchTool failed to generate optimized query: {str(e)}"
             logger.error(res)
+            import traceback
+            logger.error(f"Traceback: {traceback.format_exc()}")
             return query, None
 
     async def _research_graph(
@@ -493,7 +507,19 @@ class DeepResearcherTool(AsyncTool):
         # Extract queries from the tool response
         queries = []
         if response and response.tool_calls and len(response.tool_calls) > 0:
-            arguments = json5.loads(response.tool_calls[0].function.arguments)
+            # Handle both string and dict arguments
+            try:
+                arguments = response.tool_calls[0].function.arguments
+                logger.info(f"Follow-up arguments type: {type(arguments)}, value: {arguments}")
+
+                if isinstance(arguments, str):
+                    arguments = json5.loads(arguments)
+                elif not isinstance(arguments, dict):
+                    arguments = {}
+            except Exception as parse_error:
+                logger.error(f"Failed to parse follow-up arguments: {str(parse_error)}, type: {type(arguments)}")
+                arguments = {}
+
             queries = arguments.get("follow_up_queries", [])
 
         return queries[:min(len(queries), self.max_follow_ups)]
@@ -523,7 +549,19 @@ class DeepResearcherTool(AsyncTool):
 
         # Process structured JSON response
         if response and response.tool_calls and len(response.tool_calls) > 0:
-            arguments = json5.loads(response.tool_calls[0].function.arguments)
+            # Handle both string and dict arguments
+            try:
+                arguments = response.tool_calls[0].function.arguments
+                logger.info(f"Insights arguments type: {type(arguments)}, value: {arguments}")
+
+                if isinstance(arguments, str):
+                    arguments = json5.loads(arguments)
+                elif not isinstance(arguments, dict):
+                    arguments = {}
+            except Exception as parse_error:
+                logger.error(f"Failed to parse insights arguments: {str(parse_error)}, type: {type(arguments)}")
+                arguments = {}
+
             extracted_insights = arguments.get("insights", [])
 
             for insight_data in extracted_insights:
@@ -556,7 +594,7 @@ class DeepResearcherTool(AsyncTool):
 
     async def _summary(self, query: str, reference_materials: str) -> str:
 
-        model = model_manager.registed_models['gpt-4o-search-preview']
+        model = model_manager.registed_models['deepseek/deepseek-chat']
 
         messages = [
             {"role": "user", "content": query}

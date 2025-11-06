@@ -48,6 +48,7 @@ async def main():
     logger.info("| Registed models: %s", ", ".join(model_manager.registed_models.keys()))
 
     # Create agent
+    print("config", config)
     agent = await create_agent(config)
     logger.visualize_agent_tree(agent)
 

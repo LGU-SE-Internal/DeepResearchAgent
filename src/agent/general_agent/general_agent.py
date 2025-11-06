@@ -183,10 +183,16 @@ class GeneralAgent(AsyncMultiStepAgent):
             try:
                 chat_message = self.model.parse_tool_calls(chat_message)
             except Exception as e:
+                self.logger.error(f"Error while parsing tool call from model output: {e}")
+                self.logger.error(f"Model output content: {chat_message.content}")
+                self.logger.error(f"Model output raw: {chat_message.raw}")
                 raise AgentParsingError(f"Error while parsing tool call from model output: {e}", self.logger)
         else:
             for tool_call in chat_message.tool_calls:
-                tool_call.function.arguments = parse_json_if_needed(tool_call.function.arguments)
+                if hasattr(tool_call, 'function') and tool_call.function:
+                    tool_call.function.arguments = parse_json_if_needed(tool_call.function.arguments)
+                else:
+                    self.logger.warning(f"Tool call missing 'function' attribute: {tool_call}")
 
         async for event in self.process_tool_calls(chat_message, memory_step):
             yield event

@@ -176,8 +176,69 @@ class MarkitdownConverter():
         self.client.register_converter(PdfWithTableConverter())
         self.client.register_converter(AudioWhisperConverter())
 
-    def convert(self, source: str, **kwargs: Any):
+    def _convert_directory(self, directory: str, **kwargs: Any):
+        """
+        Convert all files in a directory to markdown.
+        Returns a combined markdown document with all files.
+        """
+        from markitdown import DocumentConverterResult
+
+        combined_content = f"# Directory Contents: {os.path.basename(directory)}\n\n"
+        combined_content += f"**Path:** `{directory}`\n\n"
+
+        # Get all files in the directory
         try:
+            files = []
+            for root, dirs, filenames in os.walk(directory):
+                for filename in filenames:
+                    filepath = os.path.join(root, filename)
+                    files.append(filepath)
+
+            if not files:
+                combined_content += "No files found in this directory.\n"
+                return DocumentConverterResult(markdown=combined_content)
+
+            combined_content += f"**Total files:** {len(files)}\n\n"
+            combined_content += "---\n\n"
+
+            # Convert each file
+            for filepath in sorted(files):
+                try:
+                    relative_path = os.path.relpath(filepath, directory)
+                    combined_content += f"## File: {relative_path}\n\n"
+
+                    # Try to convert the file
+                    result = self.client.convert(filepath, **kwargs)
+                    if result and result.text_content:
+                        combined_content += result.text_content
+                    else:
+                        combined_content += f"*Could not convert file: {filepath}*\n"
+
+                    combined_content += "\n\n---\n\n"
+                except Exception as e:
+                    logger.warning(f"Failed to convert file {filepath}: {e}")
+                    combined_content += f"*Error converting file: {e}*\n\n---\n\n"
+
+            return DocumentConverterResult(markdown=combined_content)
+
+        except Exception as e:
+            logger.error(f"Error processing directory {directory}: {e}")
+            combined_content += f"Error processing directory: {e}\n"
+            return DocumentConverterResult(markdown=combined_content)
+
+    def convert(self, source: str, **kwargs: Any):
+        """
+        Convert a file or directory to markdown.
+        If source is a directory, converts all files in it.
+        If source is a file, converts that file.
+        """
+        try:
+            # Check if source is a directory
+            if os.path.isdir(source):
+                logger.info(f"Converting directory: {source}")
+                return self._convert_directory(source, **kwargs)
+
+            # Otherwise, treat it as a file or URL
             result = self.client.convert(
                 source,
                 **kwargs)

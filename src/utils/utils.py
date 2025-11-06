@@ -54,6 +54,11 @@ BASE_BUILTIN_MODULES = [
     "statistics",
     "time",
     "unicodedata",
+    "pathlib",  # 允许路径操作
+    "pandas",   # 允许 pandas 数据处理
+    "numpy",    # 允许 numpy 数组操作
+    "json",     # 允许 JSON 处理
+    "csv",      # 允许 CSV 处理
 ]
 
 

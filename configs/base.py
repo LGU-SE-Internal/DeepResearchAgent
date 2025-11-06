@@ -16,7 +16,7 @@ web_searcher_tool_config = dict(
 
 deep_researcher_tool_config  = dict(
     type="deep_researcher_tool",
-    model_id = "gpt-4.1",
+    model_id = "deepseek/deepseek-chat",
     max_depth = 2,
     max_insights = 20,
     time_limit_seconds = 60,
@@ -25,13 +25,13 @@ deep_researcher_tool_config  = dict(
 
 auto_browser_use_tool_config  = dict(
     type="auto_browser_use_tool",
-    model_id="gpt-4.1"
+    model_id="deepseek/deepseek-chat"
 )
 
 deep_analyzer_tool_config  = dict(
     type="deep_analyzer_tool",
-    analyzer_model_ids = ["gemini-2.5-pro"],
-    summarizer_model_id = "gemini-2.5-pro",
+    analyzer_model_ids = ["deepseek/deepseek-chat"],
+    summarizer_model_id = "deepseek/deepseek-chat",
 )
 
 mcp_tools_config = {
@@ -52,15 +52,15 @@ mcp_tools_config = {
 
 image_generator_tool_config = dict(
     type="image_generator_tool",
-    analyzer_model_id = "o3",
-    generator_model_id = "imagen",
+    analyzer_model_id = "deepseek/deepseek-chat",
+    generator_model_id = "deepseek/deepseek-chat",
 )
 
 video_generator_tool_config = dict(
     type="video_generator_tool",
-    analyzer_model_id = "o3",
-    predict_model_id = "veo3-predict",
-    fetch_model_id = "veo3-fetch",
+    analyzer_model_id = "deepseek/deepseek-chat",
+    predict_model_id = "deepseek/deepseek-chat",
+    fetch_model_id = "deepseek/deepseek-chat",
 )
 
 file_reader_tool_config = dict(
@@ -69,5 +69,5 @@ file_reader_tool_config = dict(
 
 oai_deep_research_tool_config = dict(
     type="oai_deep_research_tool",
-    model_id = "o3-deep-research",
+    model_id = "deepseek/deepseek-chat",
 )

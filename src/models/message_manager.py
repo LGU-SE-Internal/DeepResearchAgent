@@ -85,19 +85,36 @@ class MessageManager():
                             element["image"] = encode_image_base64(element["image"])
 
             if len(output_message_list) > 0 and message.role == output_message_list[-1]["role"]:
-                assert isinstance(message.content, list), "Error: wrong content:" + str(message.content)
                 if flatten_messages_as_text:
-                    output_message_list[-1]["content"] += "\n" + message.content[0]["text"]
+                    # Handle both string and list content
+                    if isinstance(message.content, str):
+                        output_message_list[-1]["content"] += "\n" + message.content
+                    elif isinstance(message.content, list) and len(message.content) > 0:
+                        text_content = message.content[0].get("text", "") if isinstance(message.content[0], dict) else str(message.content[0])
+                        output_message_list[-1]["content"] += "\n" + text_content
                 else:
-                    for el in message.content:
-                        if el["type"] == "text" and output_message_list[-1]["content"][-1]["type"] == "text":
-                            # Merge consecutive text messages rather than creating new ones
-                            output_message_list[-1]["content"][-1]["text"] += "\n" + el["text"]
+                    if isinstance(message.content, list):
+                        for el in message.content:
+                            if el["type"] == "text" and output_message_list[-1]["content"][-1]["type"] == "text":
+                                # Merge consecutive text messages rather than creating new ones
+                                output_message_list[-1]["content"][-1]["text"] += "\n" + el["text"]
+                            else:
+                                output_message_list[-1]["content"].append(el)
+                    else:
+                        # If content is a string, convert it to list format
+                        if isinstance(output_message_list[-1]["content"], list):
+                            output_message_list[-1]["content"].append({"type": "text", "text": message.content})
                         else:
-                            output_message_list[-1]["content"].append(el)
+                            output_message_list[-1]["content"] += "\n" + message.content
             else:
                 if flatten_messages_as_text:
-                    content = message.content[0]["text"]
+                    # Handle both string and list content
+                    if isinstance(message.content, str):
+                        content = message.content
+                    elif isinstance(message.content, list) and len(message.content) > 0:
+                        content = message.content[0].get("text", "") if isinstance(message.content[0], dict) else str(message.content[0])
+                    else:
+                        content = ""
                 else:
                     content = message.content
                 output_message_list.append(

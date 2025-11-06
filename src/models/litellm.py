@@ -51,6 +51,11 @@ class LiteLLMModel(ApiModel):
                 FutureWarning,
             )
             model_id = "anthropic/claude-3-5-sonnet-20240620"
+
+        # Handle OpenRouter model IDs - automatically add openrouter/ prefix if needed
+        if api_base and "openrouter.ai" in api_base and not model_id.startswith("openrouter/"):
+            model_id = f"openrouter/{model_id}"
+
         self.model_id = model_id
         self.api_base = api_base
         self.api_type = api_type
@@ -58,7 +63,7 @@ class LiteLLMModel(ApiModel):
         flatten_messages_as_text = (
             flatten_messages_as_text
             if flatten_messages_as_text is not None
-            else model_id.startswith(("ollama", "groq", "cerebras"))
+            else model_id.startswith(("ollama", "groq", "cerebras", "openrouter"))
         )
         self.http_client = http_client
 
